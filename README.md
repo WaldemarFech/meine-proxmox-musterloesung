@@ -17,7 +17,7 @@ Beispiel aus einer bestehenden Anlage, als Orientierung – **nicht ungeprüft �
 | Tiny Pages | LXC `100032`, `192.168.100.32` |
 | Drop (Einmal-Links) | LXC `100029`, `192.168.100.29` und LXC `100031`, `192.168.100.31` |
 
-Die Werte wurden am 10. November 2026 an der Beispielanlage lesend abgefragt; dein eigener Server kann abweichen. Eine öffentliche WAN-IP oder Zugangsdaten sind hier bewusst nicht enthalten. Die zugehörige Benutzerverwaltung und ihr Entwicklungsstand stehen im Repository [Authelia Onboarding](https://github.com/WaldemarFech/authelia-onboarding).
+Die Werte wurden am 10. November 2026 an der Beispielanlage lesend abgefragt; die Portzuordnung des Drop-Dienstes (`8080`/`8081`/`8082`) und die Klassen-Abgabe in CT `100031` wurden am 08.12.2026 neu gelesen. Dein eigener Server kann abweichen. Eine öffentliche WAN-IP oder Zugangsdaten sind hier bewusst nicht enthalten. Die zugehörige Benutzerverwaltung und ihr Entwicklungsstand stehen im Repository [Authelia Onboarding](https://github.com/WaldemarFech/authelia-onboarding).
 
 Ein weiteres Teilprojekt ist der **Drop-Dienst** (Einmal-Links und Klassen-Abgabe): Quellcode, Sicherheitsmodell und Deploy-Vorlagen unter [onetime-drop](https://github.com/WaldemarFech/onetime-drop), die Details zur Beispielanlage unter [Dienste im Detail](docs/06-dienste-im-detail.md).
 

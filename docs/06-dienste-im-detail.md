@@ -1,6 +1,6 @@
 # Dienste im Beispiel: Zuständigkeiten und Prüfung
 
-Die Container teilen sich das interne `vmbr1`-Netz. Ein eigener Container pro Aufgabe macht Zuständigkeiten und Updates übersichtlicher. Die Tabelle enthält **interne** Adressen. Die Beispiele stammen aus einer lesenden Abfrage vom 10. November 2026; sie sind keine Garantie für die Erreichbarkeit oder Sicherheit einer anderen Installation.
+Die Container teilen sich das interne `vmbr1`-Netz. Ein eigener Container pro Aufgabe macht Zuständigkeiten und Updates übersichtlicher. Die Tabelle enthält **interne** Adressen. Die Beispiele stammen aus einer lesenden Abfrage vom 10. November 2026; sie sind keine Garantie für die Erreichbarkeit oder Sicherheit einer anderen Installation. Die Portzuordnung des Drop-Dienstes (`8080`/`8081`/`8082`) und die Zeile „Drop-Klassen" (`100031`) wurden am 08.12.2026 neu gelesen; ein Ende-zu-Ende-Test über Traefik/Authelia wurde dabei nicht durchgeführt.
 
 | Dienst | LXC / interne IP | Beobachtung im Container | Zweck |
 | --- | --- | --- | --- |
@@ -42,27 +42,19 @@ Ein geöffneter Port beweist weder die Anmeldung noch die Repository-Berechtigun
 
 ## Drop (Teilprojekt onetime-drop)
 
-Der Drop-Dienst ist ein kleines, eigenständiges Python-Programm (Standardbibliothek plus eine
-Kryptografie-Bibliothek, keine Datenbank) für **Einmal-Links**: Ein Link, der genau einmal
-funktioniert und danach verbrennt. In der Beispielanlage läuft er in zwei eigenen Containern,
-getrennt von Traefik:
+Der Drop-Dienst ist ein kleines, eigenständiges Python-Programm (Standardbibliothek plus die Bibliothek `cryptography` für AES-256-GCM, keine Datenbank) für **Einmal-Links**: Ein Link, der genau einmal funktioniert und danach verbrennt. In der Beispielanlage läuft er in zwei eigenen Containern, getrennt von Traefik:
 
-| Container | Interner Port | Funktion | Öffentlich? |
+| Container | Interner Port | Funktion | Öffentlich? (laut Deploy-Vorlage; am 08.12.2026 nicht erneut gemessen) |
 | --- | --- | --- | --- |
-| `100029` | `8080` | Einmal-Links hinter Authelia (Secret anzeigen, Secret anfragen, eine geprüfte Aktion) | über den Reverse Proxy |
-| `100029` | `8081` | Passwort-geschützte Download-Links **ohne** Anmeldung (Geheimnis oben halten, TTL und Download-Zahl begrenzt) | über den Reverse Proxy |
+| `100029` | `8080` | Einmal-Links hinter Authelia (Secret anzeigen, Secret anfragen, eine geprüfte Aktion) | über den Reverse Proxy, mit Anmeldung |
+| `100029` | `8081` | Passwort-geschützte Download-Links **ohne** Anmeldung (das Geheimnis bleibt beim Absender; TTL und Download-Zahl sind begrenzt) | über den Reverse Proxy, ohne Anmeldung |
 | `100031` | `8082` | Klassen-Abgabe: Dateien mit Kurzcode hochladen, Galerie mit Kommentaren und Vorschauen | über den Reverse Proxy, Verwaltung hinter Authelia |
 
-Innen läuft ein `systemd`-Dienst pro Funktion mit eigenem Benutzer, ohne Rechte, mit
-Schreibzugriff nur auf sein Datenverzeichnis. Quellcode, Sicherheitsmodell, Deploy-Vorlagen
-(systemd-Unit, TOML-Beispiel, Traefik-YAML, CrowdSec-Szenario) und die Tests stehen als
-eigenes öffentliches Repository: [onetime-drop](https://github.com/WaldemarFech/onetime-drop).
-Die interne Betreiber-Dokumentation und die Live-Zustände bleiben privat; das öffentliche
-Repository verwendet Beispielwerte. Für eine eigene Lösung entscheiden insbesondere
-Zugangskontrolle, Ablaufzeit, Speicherung und Löschung darüber, ob der Dienst zur Aufgabe
-passt. Teste mit einem eigenen Wegwerfbeispiel, ob Berechtigungen und Ablauf tatsächlich wie
-gewünscht wirken. Echte geheime Inhalte oder Zugangslinks gehören nicht in die
-Projektdokumentation.
+Die Ports und Zuordnungen wurden am 08.12.2026 im Container gelesen; ob Traefik die Routen in der eigenen Installation tatsächlich so freigibt, muss dort geprüft werden - ein Ende-zu-Ende-Test über Traefik/Authelia wurde hier nicht durchgeführt.
+
+Die Route auf `8081` hat bewusst keine Anmeldung, weil auch Empfänger ohne Konto einen Download erhalten sollen. Sie ist deshalb nicht über eine leere Portfreigabe geschützt, sondern über Zufallstoken plus Passphrase mit Versuchslimit, TTL und Download-Limit, Rate-Limits pro IP und global sowie ein CrowdSec-Szenario für Bruteforce (`dil-abuse`). Wer das nachbaut, muss diese Gegenmaßnahmen mitübernehmen - sonst entsteht genau der zweite öffentliche Weg an der Middleware vorbei, den die Traefik-Regel oben verbietet.
+
+Innen läuft pro Funktion ein `systemd`-Dienst mit eigenem Benutzer, ohne Root-Rechte und ohne Capabilities, mit Schreibzugriff nur auf sein Datenverzeichnis. Die Bestandteile heißen im Quellcode `onetime_drop.dil` (der Dienst auf `8081`), `onetime_drop.classdrop` (der Dienst auf `8082`) und `onetime_drop` selbst (`8080`); das Installationsskript des öffentlichen Repository deckt nur den `8080`-Dienst ab, die beiden weiteren brauchen die jeweilige Unit und Vorlage. Quellcode, Sicherheitsmodell, Deploy-Vorlagen (systemd-Unit, TOML-Beispiel, Traefik-YAML, CrowdSec-Szenario) und die Tests stehen als eigenes öffentliches Repository: [onetime-drop](https://github.com/WaldemarFech/onetime-drop). Die interne Betreiber-Dokumentation und die Live-Zustände bleiben privat; das öffentliche Repository verwendet Beispielwerte. Für eine eigene Lösung entscheiden insbesondere Zugangskontrolle, Ablaufzeit, Speicherung und Löschung darüber, ob der Dienst zur Aufgabe passt. Teste mit einem eigenen Wegwerfbeispiel, ob Berechtigungen und Ablauf tatsächlich wie gewünscht wirken. Echte geheime Inhalte oder Zugangslinks gehören nicht in die Projektdokumentation.
 
 ## OpenCode und Hermes
 
