@@ -15,8 +15,11 @@ Beispiel aus einer bestehenden Anlage, als Orientierung – **nicht ungeprüft �
 | Traefik | LXC `1003`, `192.168.100.3` |
 | Authelia | LXC `1004`, `192.168.100.4` |
 | Tiny Pages | LXC `100032`, `192.168.100.32` |
+| Drop (Einmal-Links) | LXC `100029`, `192.168.100.29` und LXC `100031`, `192.168.100.31` |
 
 Die Werte wurden am 10. November 2026 an der Beispielanlage lesend abgefragt; dein eigener Server kann abweichen. Eine öffentliche WAN-IP oder Zugangsdaten sind hier bewusst nicht enthalten. Die zugehörige Benutzerverwaltung und ihr Entwicklungsstand stehen im Repository [Authelia Onboarding](https://github.com/WaldemarFech/authelia-onboarding).
+
+Ein weiteres Teilprojekt ist der **Drop-Dienst** (Einmal-Links und Klassen-Abgabe): Quellcode, Sicherheitsmodell und Deploy-Vorlagen unter [onetime-drop](https://github.com/WaldemarFech/onetime-drop), die Details zur Beispielanlage unter [Dienste im Detail](docs/06-dienste-im-detail.md).
 
 ## Aufbau auf einen Blick
 
@@ -26,6 +29,7 @@ flowchart LR
     pve --> traefik["Traefik<br/>192.168.100.3"]
     traefik --> auth["Authelia<br/>192.168.100.4"]
     traefik --> web["Tiny Pages<br/>192.168.100.32"]
+    traefik --> drop["Drop / Klassen-Abgabe<br/>192.168.100.29 / .31"]
     pve -->|"UDP 51820"| wg["WireGuard-Hub<br/>192.168.100.10"]
     wg <--> home["Heimnetz / Proxmox-Hosts"]
     wg <--> fritz["weiterer Standort / FRITZ!Box"]

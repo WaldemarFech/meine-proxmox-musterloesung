@@ -11,10 +11,11 @@ Die Container teilen sich das interne `vmbr1`-Netz. Ein eigener Container pro Au
 | Hermes | `100019` / `192.168.100.19` | Container läuft | Agentendienst |
 | Forgejo | `100024` / `192.168.100.24` | `forgejo` lauscht intern auf TCP `3000` | Git-Repositories und Zusammenarbeit |
 | Drop | `100029` / `192.168.100.29` | Python-Dienste lauschen intern auf TCP `8080` und `8081` | Datei-/Übergabedienst |
+| Drop-Klassen | `100031` / `192.168.100.31` | Python-Dienst lauscht intern auf TCP `8082` | Klassen-Abgabe und Galerie |
 | Tiny Pages | `100032` / `192.168.100.32` | nginx lauscht intern auf TCP `80` und `8081` | Kleine Webseiten |
 | Proxmox Backup Server | `100252` / `192.168.100.252` | Backup-Dienst lauscht intern auf TCP `8007` | Sicherungen und Wiederherstellung |
 
-**Intern lauschen heißt nicht öffentlich erreichbar.** Ob ein Port von außen zugänglich ist, hängt von Provider-Firewall, Routing, DNAT und den Regeln auf dem Host und im Container ab. Die Tabelle dokumentiert keine pauschale Freigabe dieser Ports. Ein nur an `127.0.0.1` gebundener Dienst ist normalerweise nicht über die Container-IP für andere Container erreichbar; `ss -ltnp` zeigt die jeweilige Bind-Adresse. Welche Drop-Funktion welchen der beiden Ports nutzt, wurde bei dieser kurzen Inventur nicht zugeordnet.
+**Intern lauschen heißt nicht öffentlich erreichbar.** Ob ein Port von außen zugänglich ist, hängt von Provider-Firewall, Routing, DNAT und den Regeln auf dem Host und im Container ab. Die Tabelle dokumentiert keine pauschale Freigabe dieser Ports. Ein nur an `127.0.0.1` gebundener Dienst ist normalerweise nicht über die Container-IP für andere Container erreichbar; `ss -ltnp` zeigt die jeweilige Bind-Adresse.
 
 ## Traefik und Authelia
 
@@ -39,9 +40,29 @@ pct exec 100024 -- ss -ltnp
 
 Ein geöffneter Port beweist weder die Anmeldung noch die Repository-Berechtigungen. Für eine eigene Installation dienen die [Forgejo-Dokumentation](https://forgejo.org/docs/latest/) und die Dokumentation der ausgewählten Version als Ausgangspunkt.
 
-## Drop
+## Drop (Teilprojekt onetime-drop)
 
-Der Drop-Dienst stellt eine eigene Webfunktion für Dateiübergaben bereit. In der Beispielanlage läuft er getrennt von Traefik in CT `100029`. Für eine eigene Lösung entscheiden insbesondere Zugangskontrolle, Ablaufzeit, Speicherung und Löschung darüber, ob der Dienst zur Aufgabe passt. Teste mit einem eigenen Wegwerfbeispiel, ob Berechtigungen und Ablauf tatsächlich wie gewünscht wirken. Echte geheime Inhalte oder Zugangslinks gehören nicht in die Projektdokumentation.
+Der Drop-Dienst ist ein kleines, eigenständiges Python-Programm (Standardbibliothek plus eine
+Kryptografie-Bibliothek, keine Datenbank) für **Einmal-Links**: Ein Link, der genau einmal
+funktioniert und danach verbrennt. In der Beispielanlage läuft er in zwei eigenen Containern,
+getrennt von Traefik:
+
+| Container | Interner Port | Funktion | Öffentlich? |
+| --- | --- | --- | --- |
+| `100029` | `8080` | Einmal-Links hinter Authelia (Secret anzeigen, Secret anfragen, eine geprüfte Aktion) | über den Reverse Proxy |
+| `100029` | `8081` | Passwort-geschützte Download-Links **ohne** Anmeldung (Geheimnis oben halten, TTL und Download-Zahl begrenzt) | über den Reverse Proxy |
+| `100031` | `8082` | Klassen-Abgabe: Dateien mit Kurzcode hochladen, Galerie mit Kommentaren und Vorschauen | über den Reverse Proxy, Verwaltung hinter Authelia |
+
+Innen läuft ein `systemd`-Dienst pro Funktion mit eigenem Benutzer, ohne Rechte, mit
+Schreibzugriff nur auf sein Datenverzeichnis. Quellcode, Sicherheitsmodell, Deploy-Vorlagen
+(systemd-Unit, TOML-Beispiel, Traefik-YAML, CrowdSec-Szenario) und die Tests stehen als
+eigenes öffentliches Repository: [onetime-drop](https://github.com/WaldemarFech/onetime-drop).
+Die interne Betreiber-Dokumentation und die Live-Zustände bleiben privat; das öffentliche
+Repository verwendet Beispielwerte. Für eine eigene Lösung entscheiden insbesondere
+Zugangskontrolle, Ablaufzeit, Speicherung und Löschung darüber, ob der Dienst zur Aufgabe
+passt. Teste mit einem eigenen Wegwerfbeispiel, ob Berechtigungen und Ablauf tatsächlich wie
+gewünscht wirken. Echte geheime Inhalte oder Zugangslinks gehören nicht in die
+Projektdokumentation.
 
 ## OpenCode und Hermes
 
