@@ -1,6 +1,6 @@
 # Dienste im Beispiel: Zuständigkeiten und Prüfung
 
-Die Container teilen sich das interne `vmbr1`-Netz. Ein eigener Container pro Aufgabe macht Zuständigkeiten und Updates übersichtlicher. Die Tabelle enthält **interne** Adressen. Die Beispiele stammen aus einer lesenden Abfrage vom 10. November 2026; sie sind keine Garantie für die Erreichbarkeit oder Sicherheit einer anderen Installation.
+Die Container teilen sich das interne `vmbr1`-Netz. Ein eigener Container pro Aufgabe macht Zuständigkeiten und Updates übersichtlicher. Die Tabelle enthält **interne** Adressen. Die Beispiele stammen aus einer lesenden Abfrage vom 10. November 2026; sie sind keine Garantie für die Erreichbarkeit oder Sicherheit einer anderen Installation. Die Portzuordnung des Drop-Dienstes (`8080`/`8081`/`8082`) und die Zeile „Drop-Klassen" (`100031`) wurden am 08.12.2026 neu gelesen; ein Ende-zu-Ende-Test über Traefik/Authelia wurde dabei nicht durchgeführt.
 
 | Dienst | LXC / interne IP | Beobachtung im Container | Zweck |
 | --- | --- | --- | --- |
@@ -11,10 +11,11 @@ Die Container teilen sich das interne `vmbr1`-Netz. Ein eigener Container pro Au
 | Hermes | `100019` / `192.168.100.19` | Container läuft | Agentendienst |
 | Forgejo | `100024` / `192.168.100.24` | `forgejo` lauscht intern auf TCP `3000` | Git-Repositories und Zusammenarbeit |
 | Drop | `100029` / `192.168.100.29` | Python-Dienste lauschen intern auf TCP `8080` und `8081` | Datei-/Übergabedienst |
+| Drop-Klassen | `100031` / `192.168.100.31` | Python-Dienst lauscht intern auf TCP `8082` | Klassen-Abgabe und Galerie |
 | Tiny Pages | `100032` / `192.168.100.32` | nginx lauscht intern auf TCP `80` und `8081` | Kleine Webseiten |
 | Proxmox Backup Server | `100252` / `192.168.100.252` | Backup-Dienst lauscht intern auf TCP `8007` | Sicherungen und Wiederherstellung |
 
-**Intern lauschen heißt nicht öffentlich erreichbar.** Ob ein Port von außen zugänglich ist, hängt von Provider-Firewall, Routing, DNAT und den Regeln auf dem Host und im Container ab. Die Tabelle dokumentiert keine pauschale Freigabe dieser Ports. Ein nur an `127.0.0.1` gebundener Dienst ist normalerweise nicht über die Container-IP für andere Container erreichbar; `ss -ltnp` zeigt die jeweilige Bind-Adresse. Welche Drop-Funktion welchen der beiden Ports nutzt, wurde bei dieser kurzen Inventur nicht zugeordnet.
+**Intern lauschen heißt nicht öffentlich erreichbar.** Ob ein Port von außen zugänglich ist, hängt von Provider-Firewall, Routing, DNAT und den Regeln auf dem Host und im Container ab. Die Tabelle dokumentiert keine pauschale Freigabe dieser Ports. Ein nur an `127.0.0.1` gebundener Dienst ist normalerweise nicht über die Container-IP für andere Container erreichbar; `ss -ltnp` zeigt die jeweilige Bind-Adresse.
 
 ## Traefik und Authelia
 
@@ -39,9 +40,21 @@ pct exec 100024 -- ss -ltnp
 
 Ein geöffneter Port beweist weder die Anmeldung noch die Repository-Berechtigungen. Für eine eigene Installation dienen die [Forgejo-Dokumentation](https://forgejo.org/docs/latest/) und die Dokumentation der ausgewählten Version als Ausgangspunkt.
 
-## Drop
+## Drop (Teilprojekt onetime-drop)
 
-Der Drop-Dienst stellt eine eigene Webfunktion für Dateiübergaben bereit. In der Beispielanlage läuft er getrennt von Traefik in CT `100029`. Für eine eigene Lösung entscheiden insbesondere Zugangskontrolle, Ablaufzeit, Speicherung und Löschung darüber, ob der Dienst zur Aufgabe passt. Teste mit einem eigenen Wegwerfbeispiel, ob Berechtigungen und Ablauf tatsächlich wie gewünscht wirken. Echte geheime Inhalte oder Zugangslinks gehören nicht in die Projektdokumentation.
+Der Drop-Dienst ist ein kleines, eigenständiges Python-Programm (Standardbibliothek plus die Bibliothek `cryptography` für AES-256-GCM, keine Datenbank) für **Einmal-Links**: Ein Link, der genau einmal funktioniert und danach verbrennt. In der Beispielanlage läuft er in zwei eigenen Containern, getrennt von Traefik:
+
+| Container | Interner Port | Funktion | Öffentlich? (laut Deploy-Vorlage; am 08.12.2026 nicht erneut gemessen) |
+| --- | --- | --- | --- |
+| `100029` | `8080` | Einmal-Links hinter Authelia (Secret anzeigen, Secret anfragen, eine geprüfte Aktion) | über den Reverse Proxy, mit Anmeldung |
+| `100029` | `8081` | Passwort-geschützte Download-Links **ohne** Anmeldung (das Geheimnis bleibt beim Absender; TTL und Download-Zahl sind begrenzt) | über den Reverse Proxy, ohne Anmeldung |
+| `100031` | `8082` | Klassen-Abgabe: Dateien mit Kurzcode hochladen, Galerie mit Kommentaren und Vorschauen | über den Reverse Proxy, Verwaltung hinter Authelia |
+
+Die Ports und Zuordnungen wurden am 08.12.2026 im Container gelesen; ob Traefik die Routen in der eigenen Installation tatsächlich so freigibt, muss dort geprüft werden - ein Ende-zu-Ende-Test über Traefik/Authelia wurde hier nicht durchgeführt.
+
+Die Route auf `8081` hat bewusst keine Anmeldung, weil auch Empfänger ohne Konto einen Download erhalten sollen. Sie ist deshalb nicht über eine leere Portfreigabe geschützt, sondern über Zufallstoken plus Passphrase mit Versuchslimit, TTL und Download-Limit, Rate-Limits pro IP und global sowie ein CrowdSec-Szenario für Bruteforce (`dil-abuse`). Wer das nachbaut, muss diese Gegenmaßnahmen mitübernehmen - sonst entsteht genau der zweite öffentliche Weg an der Middleware vorbei, den die Traefik-Regel oben verbietet.
+
+Innen läuft pro Funktion ein `systemd`-Dienst mit eigenem Benutzer, ohne Root-Rechte und ohne Capabilities, mit Schreibzugriff nur auf sein Datenverzeichnis. Die Bestandteile heißen im Quellcode `onetime_drop.dil` (der Dienst auf `8081`), `onetime_drop.classdrop` (der Dienst auf `8082`) und `onetime_drop` selbst (`8080`); das Installationsskript des öffentlichen Repository deckt nur den `8080`-Dienst ab, die beiden weiteren brauchen die jeweilige Unit und Vorlage. Quellcode, Sicherheitsmodell, Deploy-Vorlagen (systemd-Unit, TOML-Beispiel, Traefik-YAML, CrowdSec-Szenario) und die Tests stehen als eigenes öffentliches Repository: [onetime-drop](https://github.com/WaldemarFech/onetime-drop). Die interne Betreiber-Dokumentation und die Live-Zustände bleiben privat; das öffentliche Repository verwendet Beispielwerte. Für eine eigene Lösung entscheiden insbesondere Zugangskontrolle, Ablaufzeit, Speicherung und Löschung darüber, ob der Dienst zur Aufgabe passt. Teste mit einem eigenen Wegwerfbeispiel, ob Berechtigungen und Ablauf tatsächlich wie gewünscht wirken. Echte geheime Inhalte oder Zugangslinks gehören nicht in die Projektdokumentation.
 
 ## OpenCode und Hermes
 

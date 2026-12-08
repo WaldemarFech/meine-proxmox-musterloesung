@@ -37,7 +37,7 @@ CT `100032` stellt kleine statische Seiten bereit. Für die dokumentierte Anlage
 ## Forgejo, Drop, OpenCode und Hermes
 
 - **Forgejo:** Git-Repositories und Zusammenarbeit; im Beispiel CT `100024` auf `192.168.100.24`.
-- **Drop:** Dateien bzw. Übergaben; im Beispiel CT `100029` auf `192.168.100.29`. Rechte, Ablauffristen und Veröffentlichungsumfang gehören zur eigenen Konfiguration.
+- **Drop:** Dateien bzw. Übergaben; im Beispiel CT `100029` auf `192.168.100.29`, die Klassen-Abgabe in CT `100031` auf `192.168.100.31`. Eine Route (passwort-geschützte Downloads) hat absichtlich keine Anmeldung. Details und die aktuelle Portzuordnung unter [Dienste im Detail](06-dienste-im-detail.md#drop-teilprojekt-onetime-drop). Rechte, Ablauffristen und Veröffentlichungsumfang gehören zur eigenen Konfiguration.
 - **OpenCode / ai-dev:** Entwicklungsumgebung; im Beispiel CT `100012` auf `192.168.100.12`.
 - **Hermes:** Agentendienst; im Beispiel CT `100019` auf `192.168.100.19`.
 
