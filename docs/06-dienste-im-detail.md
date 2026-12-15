@@ -60,6 +60,31 @@ Innen läuft pro Funktion ein `systemd`-Dienst mit eigenem Benutzer, ohne Root-R
 
 OpenCode läuft im Beispiel als Dienst in CT `100012`. Die Abfrage zeigte dort einen intern lauschenden Prozess auf Port `4096`; eine erfolgreiche Webanmeldung wurde dabei nicht geprüft. Hermes läuft in CT `100019` als eigener Agentendienst. Seine Installation, Verbindungen und Arbeitsrechte sind an die jeweilige Umgebung gebunden; der laufende Containerstatus allein belegt keine funktionierende Aufgabenausführung. Zugangsdaten und private Agentenspeicher nicht als Beispielmaterial exportieren.
 
+### Hermes in einem eigenen LXC
+
+Im Beispiel l??uft Hermes Agent (NousResearch) als eigener Container statt auf dem PVE-Host. Ein eigener LXC h??lt den Agenten vom Host fern: Der Installer legt einen mehrere Gigabyte gro??en Tool-Bestand an, und der Agent f??hrt Shell-Befehle in seiner Umgebung aus.
+
+Getestet am 15.12.2026 auf Debian 13, unprivilegierter Container, 2 Kerne, 2 GB RAM, 12 GB Disk, interne Adresse im Container-Netz:
+
+```sh
+# als root im Container einrichten
+apt-get update && apt-get install -y git curl ca-certificates libatomic1
+useradd -m -s /bin/bash hermes
+
+# als normaler Benutzer installieren, nicht als root
+su - hermes
+curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash
+```
+
+Zwei Punkte, an denen die Installation sonst scheitert:
+
+- **`libatomic1` fehlt** in minimalen Debian-Images. Node bricht dann mit `libatomic.so.1: cannot open shared object file` ab und der Installer endet mit `pm install failed` ??? nachdem er Node, npm, pnpm und Python bereits geladen hat. Das Paket deshalb vorher installieren.
+- **`cua-driver`** (Computer-Use) ben??tigt `libX11.so.6`. Auf einem Headless-Server ohne Grafik ist der Treiber ohne Nutzen; der Installer meldet ihn als Warnung, die Installation l??uft weiter. Nur bei Bedarf nachziehen: `apt-get install -y libx11-6`, danach `hermes pm install cua-driver`.
+
+Ergebnis im Test: Kommando unter `~/.local/bin/hermes`, Daten unter `~/.hermes` (rund 3,2 GB). Beim ersten Start wird das Modell gew??hlt (`hermes model`); Zugangsdaten und Schl??ssel geh??ren in die Konfiguration des Dienstbenutzers und nicht in diese Dokumentation.
+
+Der Container braucht keine ??ffentliche Portfreigabe. Soll eine Web-Oberfl??che erreichbar sein, geh??rt sie hinter denselben Reverse Proxy und dieselbe Anmeldung wie die ??brigen Dienste ??? ein offener Port am Agenten ersetzt keine Zugangskontrolle.
+
 ## Proxmox Backup Server
 
 Der Backupserver stellt im Beispiel seinen Dienst auf internem Port `8007` im CT `100252` bereit. Ein Backupkonzept sollte mindestens klären: Welche VMs/Container werden gesichert, wo liegt die zweite Kopie, welche Schlüssel werden zum Lesen benötigt und wer darf löschen? Verschlüsselungsschlüssel müssen separat sicher aufbewahrt werden.
